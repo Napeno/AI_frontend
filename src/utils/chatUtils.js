@@ -111,19 +111,48 @@ const repairStoredFormulas = (value) => String(value)
   .replace(/\\leftarrow/g, '←')
   .replace(/\\to\b/g, '→')
   .replace(/\\times/g, '×')
-  .replace(/\\cdot/g, '·')
+  .replace(/\\cdot(?!s)/g, '·')
   .replace(/\\div/g, '÷')
-  .replace(/\\pm/g, '±');
+  .replace(/\\pm/g, '±')
+  .replace(/\\[lc]?dots\b/g, '…');
+
+const LATEX_SYMBOLS = {
+  dots: '…', ldots: '…', cdots: '⋯', vdots: '⋮',
+  rightleftharpoons: '⇌', leftrightharpoons: '⇌', Rightarrow: '⇒', Leftarrow: '⇐', Leftrightarrow: '⇔',
+  longrightarrow: '⟶', uparrow: '↑', downarrow: '↓',
+  approx: '≈', equiv: '≡', sim: '∼', propto: '∝', infty: '∞', circ: '°', degree: '°',
+  ge: '≥', le: '≤', ne: '≠', geq: '≥', leq: '≤', neq: '≠', div: '÷', mp: '∓',
+  in: '∈', notin: '∉', cup: '∪', cap: '∩', subset: '⊂', subseteq: '⊆', emptyset: '∅',
+  forall: '∀', exists: '∃', therefore: '∴', because: '∵', angle: '∠', perp: '⊥', parallel: '∥',
+  triangle: '△', Delta: 'Δ', delta: 'δ', alpha: 'α', beta: 'β', gamma: 'γ', Gamma: 'Γ', lambda: 'λ',
+  mu: 'μ', pi: 'π', Pi: 'Π', rho: 'ρ', sigma: 'σ', Sigma: 'Σ', theta: 'θ', omega: 'ω', Omega: 'Ω',
+  varphi: 'φ', phi: 'φ', epsilon: 'ε', varepsilon: 'ε', eta: 'η', tau: 'τ', nu: 'ν',
+  quad: ' ', qquad: '  ', percent: '%',
+};
+
+const replaceLatexSymbols = (value) => value
+  .replace(/\\([,;:! ])/g, ' ')
+  .replace(/\\%/g, '%')
+  .replace(/\\([A-Za-z]+)/g, (match, name) => (LATEX_SYMBOLS[name] !== undefined ? LATEX_SYMBOLS[name] : match));
+
+// mhchem: \ce{2H2 + O2 -> 2H2O} -> 2H₂ + O₂ → 2H₂O
+const SUBSCRIPT_DIGITS = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉' };
+const renderChemistry = (value) => String(value)
+  .replace(/&lt;=&gt;|<=>|&lt;-&gt;|<->/g, '⇌')
+  .replace(/--?&gt;|--?>/g, '→')
+  .replace(/([A-Za-z)\]])(\d+)/g, (_, before, digits) => before + digits.replace(/\d/g, digit => SUBSCRIPT_DIGITS[digit]))
+  .replace(/\^\{?([0-9]*[+-])\}?/g, '<sup>$1</sup>');
 
 const renderLatex = (rawLatex) => {
   let latex = escapeHtml(rawLatex)
+    .replace(/\\rightleftharpoons/g, '⇌')
     .replace(/\\leftrightarrow/g, '↔')
     .replace(/\\rightarrow/g, '→')
     .replace(/\\leftarrow/g, '←')
     .replace(/\\to\b/g, '→')
     .replace(/\\left/g, '')
     .replace(/\\right/g, '')
-    .replace(/\\cdot/g, '·')
+    .replace(/\\cdot(?!s)/g, '·')
     .replace(/\\times/g, '×')
     .replace(/\\pm/g, '±')
     .replace(/\\geq?/g, '≥')
@@ -137,7 +166,11 @@ const renderLatex = (rawLatex) => {
     return `<span class="math-root">√<span class="math-root-content">${renderedContent}</span></span>`;
   });
 
-  latex = replaceLatexCommandWithBraces(latex, '\\text', content => content);
+  latex = replaceLatexCommandWithBraces(latex, '\\ce', renderChemistry);
+  ['\\text', '\\mathrm', '\\textrm', '\\mathbf', '\\textbf', '\\mathit', '\\boxed', '\\operatorname'].forEach((command) => {
+    latex = replaceLatexCommandWithBraces(latex, command, content => content);
+  });
+  latex = replaceLatexSymbols(latex);
 
   latex = latex.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, (_, numerator, denominator) => (
     `<span class="math-fraction"><span>${renderLatex(numerator)}</span><span>${renderLatex(denominator)}</span></span>`
@@ -145,9 +178,9 @@ const renderLatex = (rawLatex) => {
 
   latex = latex
     .replace(/\^\{([^{}]+)\}/g, '<sup>$1</sup>')
-    .replace(/\^([A-Za-z0-9+-]+)/g, '<sup>$1</sup>')
+    .replace(/\^([+-]?\d+|[A-Za-z+-])/g, '<sup>$1</sup>')
     .replace(/_\{([^{}]+)\}/g, '<sub>$1</sub>')
-    .replace(/_([A-Za-z0-9+-]+)/g, '<sub>$1</sub>')
+    .replace(/_(\d+|[A-Za-z])/g, '<sub>$1</sub>')
     .replace(/\\([A-Za-z]+)/g, '$1')
     .replace(/\{/g, '(')
     .replace(/\}/g, ')');
@@ -172,7 +205,7 @@ const replaceMathSegments = (text) => {
     return addMathSegment(latex, isBlock);
   });
 
-  const withoutMath = delimitedMath.replace(/\\frac\{[^{}]+\}\{[^{}]+\}|\\sqrt\{[^{}]+\}/g, match => addMathSegment(match));
+  const withoutMath = delimitedMath.replace(/\\frac\{[^{}]+\}\{[^{}]+\}|\\sqrt\{[^{}]+\}|\\ce\{[^{}]+\}/g, match => addMathSegment(match));
 
   return { withoutMath, mathSegments, placeholderPrefix, placeholderSuffix };
 };
@@ -190,7 +223,7 @@ export const formatAIMessage = (text) => {
       .replace(/\\{2,}\)/g, '\\)')
       .replace(/\\{2,}\[/g, '\\[')
       .replace(/\\{2,}\]/g, '\\]')
-      .replace(/\\{2,}(?=(?:frac|sqrt|text|rightarrow|leftarrow|leftrightarrow|times|to)\b)/g, '\\'));
+      .replace(/\\{2,}(?=(?:frac|sqrt|text|ce|rightarrow|leftarrow|leftrightarrow|rightleftharpoons|times|to|[lc]?dots)\b)/g, '\\'));
     const { withoutMath, mathSegments, placeholderPrefix, placeholderSuffix } = replaceMathSegments(normalizedText);
     let formatted = escapeHtml(withoutMath);
 
@@ -209,9 +242,9 @@ export const formatAIMessage = (text) => {
     // Older practice content sometimes stores x^2 directly instead of \(x^2\).
     formatted = formatted
       .replace(/([A-Za-z0-9)])\^\{([^{}]+)\}/g, '$1<sup>$2</sup>')
-      .replace(/([A-Za-z0-9)])\^([A-Za-z0-9+-]+)/g, '$1<sup>$2</sup>')
+      .replace(/([A-Za-z0-9)])\^([+-]?\d+|[A-Za-z])/g, '$1<sup>$2</sup>')
       .replace(/([A-Za-z0-9)])_\{([^{}]+)\}/g, '$1<sub>$2</sub>')
-      .replace(/([A-Za-z0-9)])_([A-Za-z0-9+-]+)/g, '$1<sub>$2</sub>');
+      .replace(/([A-Za-z0-9)])_(\d+|[A-Za-z])/g, '$1<sub>$2</sub>');
 
     mathSegments.forEach((mathHtml, index) => {
       const placeholder = `${placeholderPrefix}${index}${placeholderSuffix}`;

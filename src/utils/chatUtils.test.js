@@ -50,3 +50,16 @@ test('renders a chemistry equation and a stored broken arrow', () => {
   expect(bare).toContain('→');
   expect(bare).toContain('<sub>3</sub>');
 });
+
+test('subscripts only the next token and renders \\dots instead of the word dots', () => {
+  const html = formatAIMessage('\\(Cs_2O + H_2O \\rightarrow \\dots CsOH\\)');
+  expect(html).toContain('Cs<sub>2</sub>O + H<sub>2</sub>O → … CsOH');
+  expect(html).not.toContain('dots');
+  expect(formatAIMessage('H_2SO_4')).toBe('H<sub>2</sub>SO<sub>4</sub>');
+});
+
+test('renders mhchem \\ce and equilibrium arrows', () => {
+  expect(formatAIMessage('$\\ce{2Na + 2H2O -> 2NaOH + H2}$')).toContain('2Na + 2H₂O → 2NaOH + H₂');
+  expect(formatAIMessage('\\(N_2 + 3H_2 \\rightleftharpoons 2NH_3\\)')).toContain('⇌');
+  expect(formatAIMessage('\\(a \\cdots b \\cdot c\\)')).not.toContain('·s');
+});
