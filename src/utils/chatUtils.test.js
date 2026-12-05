@@ -63,3 +63,10 @@ test('renders mhchem \\ce and equilibrium arrows', () => {
   expect(formatAIMessage('\\(N_2 + 3H_2 \\rightleftharpoons 2NH_3\\)')).toContain('⇌');
   expect(formatAIMessage('\\(a \\cdots b \\cdot c\\)')).not.toContain('·s');
 });
+
+test('drops an unclosed \\text wrapper instead of showing text(', () => {
+  const html = formatAIMessage('Cho các chất: \\( \\text{CaSO}_4 \\), \\( \\text{KCl \\), \\( \\text{H}_3\\text{PO}_4 \\).');
+  expect(html).not.toContain('text(');
+  expect(html).toContain('KCl');
+  expect(html).toContain('CaSO<sub>4</sub>');
+});

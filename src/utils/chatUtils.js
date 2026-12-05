@@ -170,6 +170,8 @@ const renderLatex = (rawLatex) => {
   ['\\text', '\\mathrm', '\\textrm', '\\mathbf', '\\textbf', '\\mathit', '\\boxed', '\\operatorname'].forEach((command) => {
     latex = replaceLatexCommandWithBraces(latex, command, content => content);
   });
+  // A wrapper Gemini forgot to close ("\text{KCl \)") would otherwise show as "text(KCl".
+  latex = latex.replace(/\\(?:text|mathrm|textrm|mathbf|textbf|mathit|boxed|operatorname)\{/g, '');
   latex = replaceLatexSymbols(latex);
 
   latex = latex.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, (_, numerator, denominator) => (
